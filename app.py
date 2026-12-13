@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -10,167 +9,223 @@ import nltk
 
 from nltk.corpus import stopwords
 
-
 # =========================================================
-# 1. PAGE CONFIGURATION
+# REVIEWIQ | P728 CUSTOMER REVIEW SENTIMENT ANALYSIS
+# Uses existing calibrated Linear SVM + fitted TF-IDF.
+# No model training or retraining is performed.
 # =========================================================
 
 st.set_page_config(
-    page_title="ReviewIQ | Customer Intelligence",
+    page_title="ReviewIQ | Customer Sentiment Intelligence",
     page_icon="📊",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-
-# =========================================================
-# 2. CUSTOM DESIGN
-# =========================================================
+# --------------------------- DESIGN -----------------------
 
 st.markdown("""
 <style>
-.stApp {
-    background-color: #F3F6FC;
-}
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
 
-[data-testid="stSidebar"] {
-    background-color: #101D36;
-}
-
-[data-testid="stSidebar"] * {
-    color: white !important;
-}
-
-.hero {
-    background: linear-gradient(115deg, #101D36, #1D355B);
-    padding: 35px;
-    border-radius: 18px;
-    color: white;
-    margin-bottom: 28px;
-    box-shadow: 0 8px 25px rgba(15, 30, 55, 0.12);
-}
-
-.hero h1 {
-    color: white;
-    font-size: 36px;
-    margin-bottom: 10px;
-}
-
-.hero p {
-    color: #D8E5FA;
-    font-size: 16px;
-}
-
-.metric-card {
-    background: white;
-    border: 1px solid #E1E8F3;
-    border-radius: 14px;
-    padding: 20px;
-    box-shadow: 0 3px 12px rgba(20, 40, 70, 0.05);
-}
-
-.result-card {
-    background: white;
-    border-radius: 14px;
-    padding: 22px;
-    border-left: 6px solid #2563EB;
-    box-shadow: 0 3px 12px rgba(20, 40, 70, 0.06);
-    margin: 12px 0 22px 0;
-}
-
-.small-muted {
-    color: #64748B;
-    font-size: 13px;
-}
-
-div.stButton > button {
-    border-radius: 9px;
-    min-height: 42px;
-    font-weight: 600;
-}
-
-h1, h2, h3 {
-    color: #142746;
-}
-
+    html, body, [class*="css"] {
+        font-family: 'DM Sans', sans-serif;
+    }
+    .stApp {
+        background: #F5F7FB;
+    }
+    [data-testid="stHeader"] {
+        background: rgba(245,247,251,0.92);
+    }
+    .block-container {
+        padding-top: 1.6rem;
+        padding-bottom: 3rem;
+        max-width: 1450px;
+    }
+    [data-testid="stSidebar"] {
+        background: #101C35;
+    }
+    [data-testid="stSidebar"] * {
+        color: #E8EEF8 !important;
+    }
+    .hero {
+        background: linear-gradient(120deg, #101C35 0%, #1B3155 100%);
+        padding: 2rem 2.1rem;
+        border-radius: 20px;
+        color: white;
+        margin-bottom: 1.4rem;
+        box-shadow: 0 12px 30px rgba(16,28,53,.12);
+    }
+    .hero-kicker {
+        color: #9CCBFA;
+        font-size: .82rem;
+        font-weight: 700;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+    }
+    .hero h1 {
+        color: white;
+        font-family: 'Manrope', sans-serif;
+        font-size: 2.15rem;
+        font-weight: 800;
+        margin: .45rem 0 .35rem 0;
+    }
+    .hero p {
+        color: #C5D2E5;
+        margin: 0;
+        font-size: 1rem;
+    }
+    .section-title {
+        color: #172642;
+        font-family: 'Manrope', sans-serif;
+        font-weight: 800;
+        font-size: 1.25rem;
+        margin: .3rem 0 .8rem 0;
+    }
+    .subtle {
+        color: #718096;
+        font-size: .88rem;
+    }
+    .panel {
+        background: white;
+        border: 1px solid #E7ECF3;
+        border-radius: 16px;
+        padding: 1.2rem 1.25rem;
+        box-shadow: 0 4px 16px rgba(23,38,66,.035);
+    }
+    .metric-label {
+        color: #718096;
+        font-size: .82rem;
+        font-weight: 600;
+        margin-bottom: .35rem;
+    }
+    .metric-value {
+        color: #172642;
+        font-family: 'Manrope', sans-serif;
+        font-size: 1.8rem;
+        font-weight: 800;
+        line-height: 1.15;
+    }
+    .metric-note {
+        color: #8793A5;
+        font-size: .76rem;
+        margin-top: .3rem;
+    }
+    .result-card {
+        background: white;
+        border: 1px solid #E7ECF3;
+        border-left: 6px solid #16A36A;
+        border-radius: 15px;
+        padding: 1.1rem 1.25rem;
+        box-shadow: 0 4px 16px rgba(23,38,66,.04);
+    }
+    .result-negative { border-left-color: #E05252; }
+    .result-neutral { border-left-color: #E0A12B; }
+    .result-positive { border-left-color: #16A36A; }
+    .result-label {
+        color: #718096;
+        font-size: .82rem;
+        font-weight: 600;
+    }
+    .result-sentiment {
+        color: #172642;
+        font-family: 'Manrope', sans-serif;
+        font-size: 1.55rem;
+        font-weight: 800;
+        margin-top: .15rem;
+    }
+    .prob-row {
+        display: flex;
+        justify-content: space-between;
+        color: #4A5870;
+        font-size: .88rem;
+        margin: .65rem 0 .25rem 0;
+    }
+    .stButton > button, .stDownloadButton > button {
+        border-radius: 10px;
+        border: 0;
+        background: #2563EB;
+        color: white;
+        font-weight: 700;
+        padding: .58rem 1.15rem;
+        min-height: 2.65rem;
+    }
+    .stButton > button:hover, .stDownloadButton > button:hover {
+        background: #1D4ED8;
+        color: white;
+        border: 0;
+    }
+    div[data-testid="stFileUploader"] {
+        background: white;
+        border: 1px dashed #B9C7D9;
+        border-radius: 14px;
+        padding: .8rem;
+    }
+    div[data-testid="stTextArea"] textarea {
+        border-radius: 12px;
+        border: 1px solid #DCE4EF;
+        background: #FBFCFE;
+    }
+    div[data-testid="stDataFrame"] {
+        border: 1px solid #E7ECF3;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    .footer {
+        text-align: center;
+        color: #8793A5;
+        font-size: .78rem;
+        padding-top: 1.5rem;
+    }
 </style>
 """, unsafe_allow_html=True)
 
+# --------------------------- MODEL ------------------------
 
-# =========================================================
-# 3. LOAD CALIBRATED MODEL
-# =========================================================
+MODEL_FILE = "calibrated_linear_svm_sentiment_model.pkl"
+
 
 @st.cache_resource
 def load_model():
-
-    artifacts = joblib.load(
-        "calibrated_linear_svm_sentiment_model.pkl"
-    )
-
+    artifacts = joblib.load(MODEL_FILE)
     model = artifacts["model"]
     tfidf = artifacts["tfidf"]
-
     return model, tfidf
 
 
 try:
     model, tfidf = load_model()
-
 except Exception as e:
-    st.error(f"Unable to load calibrated model: {e}")
-    st.info(
-        "Check that calibrated_linear_svm_sentiment_model.pkl "
-        "is present in your GitHub repository."
+    st.error(
+        f"Could not load `{MODEL_FILE}`. Confirm that the calibrated model "
+        f"file is in the same GitHub folder as app.py. Details: {e}"
     )
     st.stop()
 
 
-# =========================================================
-# 4. LOAD STOPWORDS
-# =========================================================
-
 @st.cache_resource
 def load_stopwords():
-
     nltk.download("stopwords", quiet=True)
-
     words = set(stopwords.words("english"))
-
-    # Preserve negation words
-    keep_words = {"not", "no", "nor", "never"}
-
-    return words - keep_words
+    return words - {"not", "no", "nor", "never"}
 
 
-try:
-    english_stopwords = load_stopwords()
+english_stopwords = load_stopwords()
 
-except Exception as e:
-    st.error(f"Unable to load English stopwords: {e}")
-    st.stop()
+# ---------------------- PREPROCESSING ---------------------
 
-
-# =========================================================
-# 5. TEXT PREPROCESSING
-# =========================================================
 
 def clean_punctuation(text):
-
     text = unicodedata.normalize("NFC", str(text).lower())
-
     result = []
 
     for i, char in enumerate(text):
-
         category = unicodedata.category(char)
 
         if category[0] in ["L", "M", "N"] or char.isspace():
             result.append(char)
-
         elif char in ["'", "’"]:
             result.append("'")
-
         elif (
             char == "."
             and i > 0
@@ -179,615 +234,801 @@ def clean_punctuation(text):
             and text[i + 1].isdigit()
         ):
             result.append(".")
-
         else:
             result.append(" ")
 
-    text = "".join(result)
-
-    return re.sub(r"\s+", " ", text).strip()
+    return re.sub(r"\s+", " ", "".join(result)).strip()
 
 
 def preprocess_text(text):
-
     cleaned_text = clean_punctuation(text)
-
     expanded_text = contractions.fix(cleaned_text)
-
     words = expanded_text.split()
-
     filtered_words = [
         word for word in words
         if word not in english_stopwords
     ]
-
     return " ".join(filtered_words)
 
 
-# =========================================================
-# 6. SENTIMENT PREDICTION + PROBABILITIES
-# =========================================================
+# ---------------------- PREDICTION ------------------------
 
 SENTIMENT_ORDER = ["Negative", "Neutral", "Positive"]
 
+SENTIMENT_COLORS = {
+    "Negative": "#E05252",
+    "Neutral": "#E0A12B",
+    "Positive": "#16A36A"
+}
 
-def predict_sentiment(text):
 
-    processed_text = preprocess_text(text)
+def predict_one(text):
+    processed = preprocess_text(text)
 
-    if not processed_text.strip():
-        return None
+    if not processed.strip():
+        return None, None
 
-    transformed_text = tfidf.transform([processed_text])
+    vector = tfidf.transform([processed])
+    prediction = model.predict(vector)[0]
+    probabilities = model.predict_proba(vector)[0]
 
-    prediction = model.predict(transformed_text)[0]
-
-    probabilities = model.predict_proba(transformed_text)[0]
-
-    probability_dict = {
-        label: float(probability) * 100
-        for label, probability in zip(model.classes_, probabilities)
+    probability_map = {
+        label: float(probabilities[list(model.classes_).index(label)])
+        for label in model.classes_
     }
 
-    return prediction, probability_dict
+    return prediction, probability_map
 
 
-def sentiment_emoji(sentiment):
+def predict_many(texts):
+    processed = [
+        preprocess_text(x) if str(x).strip() else ""
+        for x in texts
+    ]
 
+    valid_positions = [
+        i for i, value in enumerate(processed)
+        if value.strip()
+    ]
+
+    predictions = [None] * len(processed)
+    probability_maps = [None] * len(processed)
+
+    if valid_positions:
+        matrix = tfidf.transform(
+            [processed[i] for i in valid_positions]
+        )
+
+        batch_predictions = model.predict(matrix)
+        batch_probabilities = model.predict_proba(matrix)
+
+        for row_num, original_pos in enumerate(valid_positions):
+            predictions[original_pos] = batch_predictions[row_num]
+
+            probability_maps[original_pos] = {
+                label: float(
+                    batch_probabilities[row_num][
+                        list(model.classes_).index(label)
+                    ]
+                )
+                for label in model.classes_
+            }
+
+    return predictions, probability_maps
+
+
+def sentiment_emoji(label):
     return {
         "Positive": "😊",
-        "Negative": "😞",
-        "Neutral": "😐"
-    }.get(sentiment, "📊")
+        "Neutral": "😐",
+        "Negative": "😞"
+    }.get(label, "•")
 
 
-def sentiment_color(sentiment):
-
-    return {
-        "Positive": "#16A34A",
-        "Negative": "#DC2626",
-        "Neutral": "#D97706"
-    }.get(sentiment, "#2563EB")
-
-
-def show_probability_chart(probabilities):
-
-    chart_data = pd.DataFrame({
+def probability_frame(probability_map):
+    return pd.DataFrame({
         "Sentiment": SENTIMENT_ORDER,
-        "Probability (%)": [
-            probabilities.get(label, 0)
+        "Probability": [
+            probability_map.get(label, 0.0) * 100
             for label in SENTIMENT_ORDER
         ]
     })
 
-    st.bar_chart(
-        chart_data.set_index("Sentiment"),
-        y="Probability (%)",
-        use_container_width=True
+
+# ------------------------- SIDEBAR ------------------------
+
+with st.sidebar:
+    st.markdown("## 📊 ReviewIQ")
+    st.caption("Customer Sentiment Intelligence")
+    st.markdown("---")
+
+    page_options = ["Overview", "Single Review", "Bulk Analysis"]
+
+    if st.session_state.get("page_choice") not in page_options:
+        st.session_state["page_choice"] = "Overview"
+
+    # Use one navigation state key to avoid duplicate widget errors.
+    if "main_navigation" not in st.session_state:
+        st.session_state["main_navigation"] = st.session_state["page_choice"]
+
+    page = st.radio(
+        "NAVIGATION",
+        page_options,
+        key="main_navigation",
+        label_visibility="visible"
     )
 
+    st.session_state["page_choice"] = page
 
-def show_prediction_result(sentiment, probabilities):
+    st.markdown("---")
+    st.markdown("**MODEL INFORMATION**")
+    st.caption("Calibrated Linear SVM")
+    st.caption("TF-IDF feature extraction")
+    st.caption("Three sentiment classes")
+    st.markdown("---")
+    st.caption("P728 · NLP Sentiment Analysis")
 
-    color = sentiment_color(sentiment)
-    emoji = sentiment_emoji(sentiment)
 
-    highest_probability = probabilities.get(sentiment, 0)
+# --------------------------- HERO -------------------------
+
+st.markdown("""
+<div class="hero">
+    <div class="hero-kicker">AI-powered customer intelligence</div>
+    <h1>Understand what your customers feel.</h1>
+    <p>Turn customer feedback into clear, actionable sentiment insights.</p>
+</div>
+""", unsafe_allow_html=True)
+
+
+# ------------------------- OVERVIEW -----------------------
+
+if page == "Overview":
 
     st.markdown(
-        f"""
-        <div class="result-card" style="border-left-color:{color};">
-            <div class="small-muted">PREDICTED SENTIMENT</div>
-            <h2 style="margin:8px 0;color:{color};">
-                {emoji} {sentiment}
-            </h2>
-            <div class="small-muted">
-                Highest estimated class probability:
-                <b>{highest_probability:.2f}%</b>
-            </div>
-        </div>
-        """,
+        '<div class="section-title">Your sentiment workspace</div>',
         unsafe_allow_html=True
     )
 
-    st.subheader("Sentiment probability distribution")
-
-    c1, c2, c3 = st.columns(3)
-
-    c1.metric(
-        "😞 Negative",
-        f"{probabilities.get('Negative', 0):.2f}%"
+    st.markdown(
+        '<div class="subtle">Analyse individual feedback or upload a dataset '
+        'to discover customer sentiment patterns.</div>',
+        unsafe_allow_html=True
     )
 
-    c2.metric(
-        "😐 Neutral",
-        f"{probabilities.get('Neutral', 0):.2f}%"
-    )
-
-    c3.metric(
-        "😊 Positive",
-        f"{probabilities.get('Positive', 0):.2f}%"
-    )
-
-    st.subheader("Probability chart")
-
-    show_probability_chart(probabilities)
-
-    st.caption(
-        "Probabilities are calibrated model estimates, "
-        "not guarantees of prediction correctness."
-    )
-
-
-# =========================================================
-# 7. SIDEBAR NAVIGATION
-# =========================================================
-
-st.sidebar.markdown(
-    """
-    <h2>📊 ReviewIQ</h2>
-    <p style="color:#AAB8CC !important;">
-    Customer Sentiment Intelligence
-    </p>
-    <hr>
-    """,
-    unsafe_allow_html=True
-)
-
-pages = ["Overview", "Single Review", "Bulk Analysis"]
-
-current_page = st.query_params.get("page", "Overview")
-
-if current_page not in pages:
-    current_page = "Overview"
-
-selected_page = st.sidebar.radio(
-    "NAVIGATION",
-    pages,
-    index=pages.index(current_page)
-)
-
-if selected_page != current_page:
-    st.query_params["page"] = selected_page
-    st.rerun()
-
-
-st.sidebar.markdown("---")
-
-st.sidebar.markdown("### MODEL INFORMATION")
-st.sidebar.caption("Calibrated Linear SVM")
-st.sidebar.caption("TF-IDF feature extraction")
-st.sidebar.caption("Three sentiment classes")
-
-st.sidebar.markdown("---")
-st.sidebar.caption("P728 · NLP Sentiment Analysis")
-
-
-# =========================================================
-# 8. COMMON HEADER
-# =========================================================
-
-st.markdown(
-    """
-    <div class="hero">
-        <p><b>AI-POWERED CUSTOMER INTELLIGENCE</b></p>
-        <h1>Understand what your customers feel.</h1>
-        <p>
-        Turn customer feedback into clear, actionable sentiment insights.
-        </p>
-    </div>
-    """,
-    unsafe_allow_html=True
-)
-
-
-# =========================================================
-# 9. OVERVIEW PAGE
-# =========================================================
-
-if selected_page == "Overview":
-
-    st.header("Your sentiment workspace")
-
-    st.write(
-        "Analyse individual feedback or upload a dataset "
-        "to discover customer sentiment patterns."
-    )
+    st.write("")
 
     col1, col2 = st.columns(2)
 
     with col1:
-
-        st.markdown(
-            """
-            <div class="metric-card">
-                <h2>📝</h2>
-                <h3>Single review analysis</h3>
-                <p>
-                Predict Positive, Neutral or Negative sentiment
-                and view the calibrated probability distribution.
-                </p>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        st.markdown("""
+        <div class="panel">
+            <div style="font-size:1.6rem">📝</div>
+            <h3 style="color:#172642;margin:.35rem 0">
+                Single review analysis
+            </h3>
+            <p style="color:#718096;font-size:.9rem">
+                Predict Positive, Neutral or Negative sentiment and view
+                the calibrated probability distribution.
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
 
         if st.button(
             "Analyse a review →",
+            key="go_single",
             use_container_width=True
         ):
-            st.query_params["page"] = "Single Review"
+            st.session_state["main_navigation"] = "Single Review"
             st.rerun()
 
     with col2:
-
-        st.markdown(
-            """
-            <div class="metric-card">
-                <h2>📁</h2>
-                <h3>Bulk review analysis</h3>
-                <p>
-                Upload CSV or Excel reviews, explore sentiment
-                trends and download the prediction report.
-                </p>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        st.markdown("""
+        <div class="panel">
+            <div style="font-size:1.6rem">📁</div>
+            <h3 style="color:#172642;margin:.35rem 0">
+                Bulk review analysis
+            </h3>
+            <p style="color:#718096;font-size:.9rem">
+                Upload CSV or Excel reviews, explore sentiment trends
+                and download the prediction report.
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
 
         if st.button(
             "Analyse a dataset →",
+            key="go_bulk",
             use_container_width=True
         ):
-            st.query_params["page"] = "Bulk Analysis"
+            st.session_state["main_navigation"] = "Bulk Analysis"
             st.rerun()
 
-    st.markdown("---")
+    st.write("")
 
-    st.header("How ReviewIQ works")
+    st.markdown(
+        '<div class="section-title">How ReviewIQ works</div>',
+        unsafe_allow_html=True
+    )
 
     c1, c2, c3 = st.columns(3)
 
-    with c1:
-        st.markdown(
-            """
-            <div class="metric-card">
-            <h3>01 · Input reviews</h3>
-            <p>Enter a customer review or upload a CSV / Excel file.</p>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
-
-    with c2:
-        st.markdown(
-            """
-            <div class="metric-card">
-            <h3>02 · AI prediction</h3>
-            <p>The existing calibrated Linear SVM analyses the review.</p>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
-
-    with c3:
-        st.markdown(
-            """
-            <div class="metric-card">
-            <h3>03 · Explore insights</h3>
-            <p>Review sentiment probabilities, patterns and reports.</p>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+    for col, number, heading, description in [
+        (c1, "01", "Input reviews",
+         "Enter a review or upload a CSV / Excel file."),
+        (c2, "02", "AI prediction",
+         "Existing calibrated Linear SVM analyses the review."),
+        (c3, "03", "Explore insights",
+         "Review sentiment probabilities, patterns and reports.")
+    ]:
+        with col:
+            st.markdown(
+                f'<div class="panel">'
+                f'<div style="color:#2563EB;font-weight:800;font-size:1.1rem">'
+                f'{number}</div>'
+                f'<h4 style="color:#172642;margin:.35rem 0">{heading}</h4>'
+                f'<p style="color:#718096;font-size:.86rem">'
+                f'{description}</p></div>',
+                unsafe_allow_html=True
+            )
 
 
-# =========================================================
-# 10. SINGLE REVIEW PAGE
-# =========================================================
+# ---------------------- SINGLE REVIEW ---------------------
 
-elif selected_page == "Single Review":
+elif page == "Single Review":
 
-    st.header("📝 Analyse a customer review")
+    st.markdown(
+        '<div class="section-title">📝 Analyse a customer review</div>',
+        unsafe_allow_html=True
+    )
 
-    st.write(
-        "Enter an English-language customer review "
-        "to estimate its sentiment."
+    st.markdown(
+        '<div class="subtle">Enter an English-language customer review '
+        'to estimate its sentiment.</div>',
+        unsafe_allow_html=True
     )
 
     review = st.text_area(
         "Customer review",
-        placeholder=(
-            "Example: The camera quality is excellent "
-            "and the battery lasts all day."
-        ),
-        height=140,
+        placeholder="Example: The camera quality is excellent and the battery lasts all day.",
+        height=145,
+        label_visibility="collapsed",
         key="single_review_input"
     )
 
-    if st.button(
-        "✨ Analyse sentiment",
-        type="primary",
-        key="single_analyse_button"
-    ):
+    if st.button("✨ Analyse sentiment", key="single_prediction"):
 
         if not review.strip():
-
             st.warning("Please enter a customer review.")
 
         else:
+            sentiment, probabilities = predict_one(review)
 
-            with st.spinner("Analysing customer sentiment..."):
-
-                result = predict_sentiment(review)
-
-            if result is None:
-
+            if sentiment is None:
                 st.warning("Please enter a valid review.")
 
             else:
+                st.session_state["single_review_result"] = {
+                    "review": review,
+                    "sentiment": sentiment,
+                    "probabilities": probabilities
+                }
 
-                sentiment, probabilities = result
+    if "single_review_result" in st.session_state:
 
-                st.subheader("Prediction result")
+        result = st.session_state["single_review_result"]
+        sentiment = result["sentiment"]
+        probabilities = result["probabilities"]
 
-                show_prediction_result(
-                    sentiment,
-                    probabilities
+        percent = probabilities[sentiment] * 100
+        css_class = f"result-{sentiment.lower()}"
+
+        st.write("")
+
+        st.markdown(
+            '<div class="section-title">Prediction result</div>',
+            unsafe_allow_html=True
+        )
+
+        st.markdown(
+            f'<div class="result-card {css_class}">'
+            f'<div class="result-label">PREDICTED SENTIMENT</div>'
+            f'<div class="result-sentiment">'
+            f'{sentiment_emoji(sentiment)} {sentiment}</div>'
+            f'<div class="subtle">Highest estimated class probability: '
+            f'{percent:.2f}%</div>'
+            f'</div>',
+            unsafe_allow_html=True
+        )
+
+        st.write("")
+
+        st.markdown(
+            '<div class="section-title">'
+            'Sentiment probability distribution</div>',
+            unsafe_allow_html=True
+        )
+
+        p1, p2, p3 = st.columns(3)
+
+        for col, label in zip([p1, p2, p3], SENTIMENT_ORDER):
+            with col:
+                st.metric(
+                    label,
+                    f"{probabilities[label] * 100:.2f}%"
                 )
 
+        prob_df = probability_frame(probabilities).set_index("Sentiment")
 
-# =========================================================
-# 11. BULK REVIEW PAGE
-# =========================================================
+        st.bar_chart(
+            prob_df,
+            y="Probability",
+            color="#3478D4",
+            height=250
+        )
 
-elif selected_page == "Bulk Analysis":
+        st.caption(
+            "Calibrated probability estimates from the trained model; "
+            "not guarantees of prediction correctness."
+        )
 
-    st.header("📁 Bulk review analysis")
+        with st.expander("View the analysed review"):
+            st.write(result["review"])
 
-    st.write(
-        "Upload a CSV or Excel file containing customer reviews."
+
+# ----------------------- BULK ANALYSIS --------------------
+
+elif page == "Bulk Analysis":
+
+    st.markdown(
+        '<div class="section-title">📁 Bulk review analysis</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="subtle">Upload a CSV or Excel file containing '
+        'customer reviews.</div>',
+        unsafe_allow_html=True
     )
 
     uploaded_file = st.file_uploader(
         "Upload review dataset",
         type=["csv", "xlsx"],
-        key="bulk_file_upload"
+        help="Your file should contain one column with customer review text."
     )
 
     if uploaded_file is not None:
 
         try:
-
             if uploaded_file.name.lower().endswith(".csv"):
-
                 uploaded_data = pd.read_csv(uploaded_file)
-
             else:
-
                 uploaded_data = pd.read_excel(uploaded_file)
 
-            if uploaded_data.empty:
+            if uploaded_data.empty or len(uploaded_data.columns) == 0:
                 st.warning("The uploaded file is empty.")
                 st.stop()
 
-            st.subheader("Dataset preview")
+            st.markdown(
+                '<div class="section-title">Dataset preview</div>',
+                unsafe_allow_html=True
+            )
 
             st.dataframe(
-                uploaded_data.head(10),
-                use_container_width=True
+                uploaded_data.head(8),
+                use_container_width=True,
+                hide_index=True
+            )
+
+            # Automatically select the review column when available.
+            column_names = list(uploaded_data.columns)
+
+            review_candidates = [
+                col for col in column_names
+                if str(col).strip().lower() in [
+                    "review", "reviews", "review_text",
+                    "text", "body", "comment"
+                ]
+            ]
+
+            default_text_index = (
+                column_names.index(review_candidates[0])
+                if review_candidates else 0
             )
 
             text_column = st.selectbox(
-                "Select the customer review column:",
-                uploaded_data.columns,
-                key="bulk_text_column"
+                "Select the customer review column",
+                options=column_names,
+                index=default_text_index,
+                help="Choose the column containing the actual written customer reviews."
+            )
+
+            # Reference labels are optional.
+            reference_options = ["None (prediction only)"] + [
+                col for col in column_names
+                if col != text_column
+            ]
+
+            default_reference_index = (
+                reference_options.index("expected_sentiment")
+                if "expected_sentiment" in reference_options else 0
+            )
+
+            reference_choice = st.selectbox(
+                "Reference sentiment column (optional)",
+                options=reference_options,
+                index=default_reference_index,
+                help=(
+                    "Select a human-provided sentiment label only if you "
+                    "want to evaluate predictions. Leave as None for "
+                    "normal customer use."
+                )
             )
 
             if st.button(
-                "Analyse all reviews",
-                type="primary",
-                key="bulk_analyse_button"
+                "✨ Analyse all reviews",
+                key="bulk_prediction"
             ):
 
-                results = uploaded_data.copy()
+                with st.spinner("Analysing customer reviews..."):
 
-                predictions = []
-                probability_results = []
+                    results = uploaded_data.copy()
 
-                progress = st.progress(0)
+                    review_texts = (
+                        results[text_column]
+                        .fillna("")
+                        .astype(str)
+                        .tolist()
+                    )
 
-                total = len(results)
+                    predictions, probability_maps = predict_many(
+                        review_texts
+                    )
 
-                for i, review_text in enumerate(
-                    results[text_column].fillna("").astype(str)
-                ):
+                    results["Predicted Sentiment"] = predictions
 
-                    prediction_result = predict_sentiment(review_text)
+                    results["Negative Probability (%)"] = [
+                        round(p.get("Negative", 0) * 100, 2)
+                        if p else np.nan
+                        for p in probability_maps
+                    ]
 
-                    if prediction_result is None:
+                    results["Neutral Probability (%)"] = [
+                        round(p.get("Neutral", 0) * 100, 2)
+                        if p else np.nan
+                        for p in probability_maps
+                    ]
 
-                        predictions.append("Not Available")
-                        probability_results.append({
-                            "Negative Probability (%)": np.nan,
-                            "Neutral Probability (%)": np.nan,
-                            "Positive Probability (%)": np.nan
-                        })
+                    results["Positive Probability (%)"] = [
+                        round(p.get("Positive", 0) * 100, 2)
+                        if p else np.nan
+                        for p in probability_maps
+                    ]
 
-                    else:
+                    results["Predicted Sentiment Probability (%)"] = [
+                        round(p.get(pred, 0) * 100, 2)
+                        if p and pred else np.nan
+                        for p, pred in zip(
+                            probability_maps,
+                            predictions
+                        )
+                    ]
 
-                        sentiment, probabilities = prediction_result
+                    st.session_state["bulk_results"] = results
+                    st.session_state["bulk_source_name"] = uploaded_file.name
 
-                        predictions.append(sentiment)
-
-                        probability_results.append({
-                            "Negative Probability (%)":
-                                round(probabilities.get("Negative", 0), 2),
-
-                            "Neutral Probability (%)":
-                                round(probabilities.get("Neutral", 0), 2),
-
-                            "Positive Probability (%)":
-                                round(probabilities.get("Positive", 0), 2)
-                        })
-
-                    progress.progress((i + 1) / total)
-
-                results["Predicted Sentiment"] = predictions
-
-                probability_df = pd.DataFrame(probability_results)
-
-                results = pd.concat(
-                    [
-                        results.reset_index(drop=True),
-                        probability_df.reset_index(drop=True)
-                    ],
-                    axis=1
-                )
-
-                st.session_state["bulk_results"] = results
-
-                st.success("Sentiment analysis completed successfully!")
+                    st.session_state["bulk_reference_column"] = (
+                        None
+                        if reference_choice == "None (prediction only)"
+                        else reference_choice
+                    )
 
         except Exception as e:
+            st.error(f"Unable to process the uploaded file: {e}")
 
-            st.error(f"Error processing uploaded file: {e}")
-
-
-    # -----------------------------------------------------
-    # BULK RESULTS DASHBOARD
-    # -----------------------------------------------------
-
+    # Display results after analysis.
     if "bulk_results" in st.session_state:
 
         results = st.session_state["bulk_results"]
 
-        valid_results = results[
-            results["Predicted Sentiment"].isin(SENTIMENT_ORDER)
-        ]
+        valid = results["Predicted Sentiment"].dropna()
 
-        sentiment_counts = (
-            valid_results["Predicted Sentiment"]
-            .value_counts()
-            .reindex(SENTIMENT_ORDER, fill_value=0)
+        counts = valid.value_counts().reindex(
+            SENTIMENT_ORDER,
+            fill_value=0
         )
 
-        total_reviews = len(results)
-        analysed_reviews = len(valid_results)
+        total = len(results)
+        analysed = int(counts.sum())
 
-        positive_count = int(sentiment_counts["Positive"])
-        neutral_count = int(sentiment_counts["Neutral"])
-        negative_count = int(sentiment_counts["Negative"])
+        positive_pct = (
+            counts["Positive"] / analysed * 100
+            if analysed else 0
+        )
 
-        st.markdown("---")
+        negative_pct = (
+            counts["Negative"] / analysed * 100
+            if analysed else 0
+        )
 
-        st.header("📊 Sentiment intelligence dashboard")
+        neutral_pct = (
+            counts["Neutral"] / analysed * 100
+            if analysed else 0
+        )
+
+        # Optional evaluation against human-provided labels.
+        reference_column = st.session_state.get(
+            "bulk_reference_column"
+        )
+
+        evaluation_data = None
+
+        if reference_column and reference_column in results.columns:
+
+            from sklearn.metrics import (
+                accuracy_score,
+                f1_score,
+                confusion_matrix,
+                classification_report
+            )
+
+            evaluation_data = results[
+                [reference_column, "Predicted Sentiment"]
+            ].dropna().copy()
+
+            evaluation_data[reference_column] = (
+                evaluation_data[reference_column]
+                .astype(str)
+                .str.strip()
+                .str.title()
+            )
+
+            evaluation_data["Predicted Sentiment"] = (
+                evaluation_data["Predicted Sentiment"]
+                .astype(str)
+                .str.strip()
+                .str.title()
+            )
+
+            evaluation_data = evaluation_data[
+                evaluation_data[reference_column].isin(SENTIMENT_ORDER)
+                & evaluation_data["Predicted Sentiment"].isin(SENTIMENT_ORDER)
+            ]
+
+        st.write("")
+
+        st.markdown(
+            '<div class="section-title">'
+            '📊 Sentiment intelligence dashboard</div>',
+            unsafe_allow_html=True
+        )
 
         m1, m2, m3, m4 = st.columns(4)
 
-        m1.metric("Total reviews", total_reviews)
-        m2.metric("Positive", positive_count)
-        m3.metric("Neutral", neutral_count)
-        m4.metric("Negative", negative_count)
+        m1.metric("Total reviews", f"{total:,}")
+        m2.metric(
+            "Positive",
+            f"{counts['Positive']:,}",
+            f"{positive_pct:.1f}%"
+        )
+        m3.metric(
+            "Neutral",
+            f"{counts['Neutral']:,}",
+            f"{neutral_pct:.1f}%"
+        )
+        m4.metric(
+            "Negative",
+            f"{counts['Negative']:,}",
+            f"{negative_pct:.1f}%"
+        )
 
-        if analysed_reviews > 0:
+        st.write("")
 
-            st.subheader("Sentiment distribution")
+        left, right = st.columns([1.05, 1])
+
+        with left:
+
+            st.markdown(
+                '<div class="panel"><h4 style="color:#172642">'
+                'Sentiment distribution</h4></div>',
+                unsafe_allow_html=True
+            )
 
             distribution = pd.DataFrame({
-                "Sentiment": SENTIMENT_ORDER,
-                "Number of reviews": [
-                    negative_count,
-                    neutral_count,
-                    positive_count
-                ]
+                "Reviews": counts
             })
 
             st.bar_chart(
-                distribution.set_index("Sentiment"),
-                y="Number of reviews"
+                distribution,
+                color="#3478D4",
+                height=270
             )
 
-            st.subheader("Sentiment share")
+        with right:
 
-            share = (
-                sentiment_counts / analysed_reviews * 100
-            ).round(2)
-
-            p1, p2, p3 = st.columns(3)
-
-            p1.metric("Negative share", f"{share['Negative']:.2f}%")
-            p2.metric("Neutral share", f"{share['Neutral']:.2f}%")
-            p3.metric("Positive share", f"{share['Positive']:.2f}%")
-
-            st.subheader("Average estimated probabilities")
-
-            probability_columns = [
-                "Negative Probability (%)",
-                "Neutral Probability (%)",
-                "Positive Probability (%)"
-            ]
-
-            average_probabilities = (
-                valid_results[probability_columns].mean()
+            st.markdown(
+                '<div class="panel"><h4 style="color:#172642">'
+                'Sentiment share (%)</h4></div>',
+                unsafe_allow_html=True
             )
 
-            a1, a2, a3 = st.columns(3)
+            share = pd.DataFrame({
+                "Share (%)": [
+                    negative_pct,
+                    neutral_pct,
+                    positive_pct
+                ]
+            }, index=SENTIMENT_ORDER)
 
-            a1.metric(
-                "Negative probability",
-                f"{average_probabilities.iloc[0]:.2f}%"
+            st.bar_chart(
+                share,
+                color="#16A36A",
+                height=270
             )
 
-            a2.metric(
-                "Neutral probability",
-                f"{average_probabilities.iloc[1]:.2f}%"
+        # ---------------- MODEL EVALUATION ----------------
+
+        if reference_column:
+
+            st.write("")
+
+            st.markdown(
+                '<div class="section-title">'
+                'Model evaluation against reference labels</div>',
+                unsafe_allow_html=True
             )
 
-            a3.metric(
-                "Positive probability",
-                f"{average_probabilities.iloc[2]:.2f}%"
-            )
+            if (
+                evaluation_data is not None
+                and not evaluation_data.empty
+            ):
+
+                y_true = evaluation_data[reference_column]
+                y_pred = evaluation_data["Predicted Sentiment"]
+
+                accuracy = accuracy_score(y_true, y_pred)
+
+                macro_f1 = f1_score(
+                    y_true,
+                    y_pred,
+                    labels=SENTIMENT_ORDER,
+                    average="macro",
+                    zero_division=0
+                )
+
+                e1, e2, e3 = st.columns(3)
+
+                e1.metric(
+                    "Labelled reviews evaluated",
+                    f"{len(evaluation_data):,}"
+                )
+
+                e2.metric(
+                    "Accuracy",
+                    f"{accuracy * 100:.2f}%"
+                )
+
+                e3.metric(
+                    "Macro F1-score",
+                    f"{macro_f1:.3f}"
+                )
+
+                matrix = confusion_matrix(
+                    y_true,
+                    y_pred,
+                    labels=SENTIMENT_ORDER
+                )
+
+                matrix_df = pd.DataFrame(
+                    matrix,
+                    index=[
+                        f"Actual {label}"
+                        for label in SENTIMENT_ORDER
+                    ],
+                    columns=[
+                        f"Predicted {label}"
+                        for label in SENTIMENT_ORDER
+                    ]
+                )
+
+                st.caption(
+                    "Confusion matrix: rows are reference labels; "
+                    "columns are model predictions."
+                )
+
+                st.dataframe(
+                    matrix_df,
+                    use_container_width=True
+                )
+
+                with st.expander(
+                    "View precision, recall and F1-score by class"
+                ):
+
+                    report = classification_report(
+                        y_true,
+                        y_pred,
+                        labels=SENTIMENT_ORDER,
+                        output_dict=True,
+                        zero_division=0
+                    )
+
+                    report_df = pd.DataFrame(report).transpose()
+
+                    st.dataframe(
+                        report_df.round(3),
+                        use_container_width=True
+                    )
+
+            else:
+
+                st.info(
+                    "A reference column was selected, but it contains "
+                    "no usable Positive / Neutral / Negative labels. "
+                    "Predictions are still available below."
+                )
 
         else:
 
-            st.warning("No valid reviews were available for analysis.")
+            st.info(
+                "Prediction-only mode: no reference sentiment labels "
+                "were supplied. ReviewIQ has generated predictions "
+                "without requiring expected_sentiment."
+            )
 
-        st.subheader("Prediction results")
+        # ---------------- RESULTS EXPLORER ----------------
+
+        st.write("")
+
+        st.markdown(
+            '<div class="section-title">'
+            'Prediction results explorer</div>',
+            unsafe_allow_html=True
+        )
+
+        filter_choice = st.selectbox(
+            "Filter by predicted sentiment",
+            ["All", "Positive", "Neutral", "Negative"]
+        )
+
+        if filter_choice == "All":
+            filtered_results = results
+        else:
+            filtered_results = results[
+                results["Predicted Sentiment"] == filter_choice
+            ]
+
+        st.caption(
+            f"Showing {len(filtered_results):,} of {total:,} reviews"
+        )
 
         st.dataframe(
-            results,
-            use_container_width=True
+            filtered_results,
+            use_container_width=True,
+            hide_index=True
         )
+
+        # ---------------- DOWNLOAD REPORT -----------------
 
         csv_data = results.to_csv(
             index=False
         ).encode("utf-8-sig")
 
         st.download_button(
-            label="⬇️ Download sentiment report",
+            "⬇️ Download complete sentiment report",
             data=csv_data,
-            file_name="ReviewIQ_Sentiment_Report.csv",
-            mime="text/csv",
-            key="download_report"
+            file_name="ReviewIQ_sentiment_analysis_report.csv",
+            mime="text/csv"
         )
 
-        if st.button(
-            "Clear analysis results",
-            key="clear_bulk_results"
-        ):
 
-            del st.session_state["bulk_results"]
-            st.rerun()
-
-
-# =========================================================
-# 12. FOOTER
-# =========================================================
+# --------------------------- FOOTER -----------------------
 
 st.markdown("---")
 
-st.caption(
-    "ReviewIQ | P728 NLP Sentiment Analysis | "
-    "TF-IDF + Calibrated Linear SVM"
+st.markdown(
+    '<div class="footer">ReviewIQ · P728 NLP Sentiment Analysis · '
+    'TF-IDF + Calibrated Linear SVM<br>'
+    'Probability values are model estimates and do not guarantee '
+    'prediction correctness.</div>',
+    unsafe_allow_html=True
 )
