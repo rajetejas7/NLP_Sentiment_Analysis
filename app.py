@@ -21,13 +21,15 @@ st.set_page_config(
 )
 
 # --------------------------------------------------
-# 2. LOAD MODEL AND VECTORIZER
+# 2. LOAD CALIBRATED MODEL AND VECTORIZER
 # --------------------------------------------------
 
 @st.cache_resource
 def load_model():
 
-    artifacts = joblib.load("linear_svm_sentiment_model.pkl")
+    artifacts = joblib.load(
+        "calibrated_linear_svm_sentiment_model.pkl"
+    )
 
     model = artifacts["model"]
     tfidf = artifacts["tfidf"]
@@ -37,8 +39,9 @@ def load_model():
 
 try:
     model, tfidf = load_model()
+
 except Exception as e:
-    st.error(f"Unable to load model: {e}")
+    st.error(f"Unable to load calibrated model: {e}")
     st.stop()
 
 
@@ -125,7 +128,7 @@ def preprocess_text(text):
 
 
 # --------------------------------------------------
-# 5. SENTIMENT PREDICTION
+# 5. SENTIMENT PREDICTION WITH PROBABILITIES
 # --------------------------------------------------
 
 def predict_sentiment(text):
@@ -133,13 +136,38 @@ def predict_sentiment(text):
     processed_text = preprocess_text(text)
 
     if not processed_text.strip():
-        return None
+
+        return {
+            "Predicted Sentiment": None,
+            "Negative Probability (%)": np.nan,
+            "Neutral Probability (%)": np.nan,
+            "Positive Probability (%)": np.nan
+        }
 
     transformed_text = tfidf.transform([processed_text])
 
+    # Predicted sentiment
     prediction = model.predict(transformed_text)[0]
 
-    return prediction
+    # Probability estimates
+    probabilities = model.predict_proba(transformed_text)[0]
+
+    probability_dict = dict(
+        zip(model.classes_, probabilities)
+    )
+
+    return {
+        "Predicted Sentiment": prediction,
+        "Negative Probability (%)": round(
+            probability_dict.get("Negative", 0) * 100, 2
+        ),
+        "Neutral Probability (%)": round(
+            probability_dict.get("Neutral", 0) * 100, 2
+        ),
+        "Positive Probability (%)": round(
+            probability_dict.get("Positive", 0) * 100, 2
+        )
+    }
 
 
 # --------------------------------------------------
@@ -150,7 +178,7 @@ st.title("📊 Customer Review Sentiment Analysis")
 
 st.write(
     "An NLP-based application to analyse customer reviews "
-    "using TF-IDF and Linear Support Vector Machine."
+    "using TF-IDF and Calibrated Linear Support Vector Machine."
 )
 
 st.markdown("---")
@@ -172,12 +200,16 @@ if st.button("Analyse Sentiment", key="single_prediction"):
 
     if review.strip():
 
-        sentiment = predict_sentiment(review)
+        result = predict_sentiment(review)
+
+        sentiment = result["Predicted Sentiment"]
 
         if sentiment is None:
+
             st.warning("Please enter a valid review.")
 
         else:
+
             st.subheader("Prediction Result")
 
             if sentiment == "Positive":
@@ -188,6 +220,45 @@ if st.button("Analyse Sentiment", key="single_prediction"):
 
             else:
                 st.info("😐 Neutral Sentiment")
+
+            st.write("### Sentiment Probability Distribution")
+
+            col1, col2, col3 = st.columns(3)
+
+            col1.metric(
+                "Negative",
+                f'{result["Negative Probability (%)"]:.2f}%'
+            )
+
+            col2.metric(
+                "Neutral",
+                f'{result["Neutral Probability (%)"]:.2f}%'
+            )
+
+            col3.metric(
+                "Positive",
+                f'{result["Positive Probability (%)"]:.2f}%'
+            )
+
+            st.write("### Probability Chart")
+
+            probability_chart = pd.DataFrame(
+                {
+                    "Probability (%)": [
+                        result["Negative Probability (%)"],
+                        result["Neutral Probability (%)"],
+                        result["Positive Probability (%)"]
+                    ]
+                },
+                index=["Negative", "Neutral", "Positive"]
+            )
+
+            st.bar_chart(probability_chart)
+
+            st.caption(
+                "Probabilities are calibrated model estimates, "
+                "not guarantees of prediction correctness."
+            )
 
     else:
         st.warning("Please enter a customer review.")
@@ -219,7 +290,10 @@ if uploaded_file is not None:
 
         st.subheader("Uploaded Dataset")
 
-        st.dataframe(uploaded_data.head(10), use_container_width=True)
+        st.dataframe(
+            uploaded_data.head(10),
+            use_container_width=True
+        )
 
         text_column = st.selectbox(
             "Select the customer review column:",
@@ -230,16 +304,28 @@ if uploaded_file is not None:
 
             results = uploaded_data.copy()
 
-            results["Predicted Sentiment"] = (
-                results[text_column]
-                .fillna("")
-                .astype(str)
-                .apply(predict_sentiment)
+            # Generate predictions and probabilities
+            prediction_details = results[text_column].apply(
+                lambda x: predict_sentiment(
+                    "" if pd.isna(x) else str(x)
+                )
+            )
+
+            prediction_df = pd.DataFrame(
+                prediction_details.tolist(),
+                index=results.index
+            )
+
+            results = pd.concat(
+                [results, prediction_df],
+                axis=1
             )
 
             st.session_state["results"] = results
 
-            st.success("Sentiment analysis completed successfully!")
+            st.success(
+                "Sentiment analysis completed successfully!"
+            )
 
     except Exception as e:
         st.error(f"Error processing uploaded file: {e}")
@@ -253,17 +339,27 @@ if "results" in st.session_state:
 
     results = st.session_state["results"]
 
+    valid_results = results[
+        results["Predicted Sentiment"].notna()
+    ]
+
     st.subheader("📊 Sentiment Analysis Dashboard")
 
     sentiment_counts = (
-        results["Predicted Sentiment"]
+        valid_results["Predicted Sentiment"]
         .value_counts()
-        .reindex(["Positive", "Neutral", "Negative"], fill_value=0)
+        .reindex(
+            ["Positive", "Neutral", "Negative"],
+            fill_value=0
+        )
     )
 
     col1, col2, col3 = st.columns(3)
 
-    col1.metric("Total Reviews", len(results))
+    col1.metric(
+        "Total Reviews",
+        len(results)
+    )
 
     col2.metric(
         "Positive Reviews",
@@ -281,11 +377,15 @@ if "results" in st.session_state:
 
     st.write("### Prediction Results")
 
-    st.dataframe(results, use_container_width=True)
+    st.dataframe(
+        results,
+        use_container_width=True
+    )
 
     # Download report
-
-    csv_data = results.to_csv(index=False).encode("utf-8")
+    csv_data = results.to_csv(
+        index=False
+    ).encode("utf-8")
 
     st.download_button(
         label="⬇️ Download Sentiment Report",
@@ -303,5 +403,5 @@ st.markdown("---")
 
 st.caption(
     "P728 | NLP Sentiment Analysis Project | "
-    "TF-IDF + Linear SVM"
+    "TF-IDF + Calibrated Linear SVM"
 )
