@@ -7,8 +7,10 @@ import re
 import unicodedata
 import contractions
 import nltk
+import textwrap
 
 from nltk.corpus import stopwords
+
 
 # =========================================================
 # REVIEWIQ | P728 CUSTOMER REVIEW SENTIMENT ANALYSIS
@@ -16,12 +18,23 @@ from nltk.corpus import stopwords
 # No model training or retraining is performed.
 # =========================================================
 
+
 st.set_page_config(
     page_title="ReviewIQ | Customer Sentiment Intelligence",
     page_icon="📊",
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+
+# --------------------------- HTML HELPER ------------------
+
+def render_html(html):
+    st.markdown(
+        textwrap.dedent(html).strip(),
+        unsafe_allow_html=True
+    )
+
 
 # --------------------------- DESIGN -----------------------
 
@@ -169,14 +182,6 @@ st.markdown("""
         font-size: 1.55rem;
         font-weight: 800;
         margin-top: .15rem;
-    }
-
-    .prob-row {
-        display: flex;
-        justify-content: space-between;
-        color: #4A5870;
-        font-size: .88rem;
-        margin: .65rem 0 .25rem 0;
     }
 
     .stButton > button,
@@ -431,6 +436,8 @@ with st.sidebar:
         label_visibility="visible"
     )
 
+    st.session_state["page_choice"] = page
+
     st.markdown("---")
     st.markdown("**MODEL INFORMATION**")
     st.caption("Calibrated Linear SVM")
@@ -442,37 +449,26 @@ with st.sidebar:
 
 # --------------------------- HERO -------------------------
 
-st.markdown("""
+render_html("""
 <div class="hero">
-    <div class="hero-kicker">
-        AI-powered customer intelligence
-    </div>
-
-    <h1>
-        Understand what your customers feel.
-    </h1>
-
-    <p>
-        Turn customer feedback into clear, actionable sentiment insights.
-    </p>
+    <div class="hero-kicker">AI-powered customer intelligence</div>
+    <h1>Understand what your customers feel.</h1>
+    <p>Turn customer feedback into clear, actionable sentiment insights.</p>
 </div>
-""", unsafe_allow_html=True)
+""")
 
 
 # ------------------------- OVERVIEW -----------------------
 
 if page == "Overview":
 
-    st.markdown(
-        '<div class="section-title">Your sentiment workspace</div>',
-        unsafe_allow_html=True
-    )
-
-    st.markdown(
-        '<div class="subtle">Analyse individual feedback or upload a dataset '
-        'to discover customer sentiment patterns.</div>',
-        unsafe_allow_html=True
-    )
+    render_html("""
+    <div class="section-title">Your sentiment workspace</div>
+    <div class="subtle">
+        Analyse individual feedback or upload a dataset to discover
+        customer sentiment patterns.
+    </div>
+    """)
 
     st.write("")
 
@@ -481,68 +477,57 @@ if page == "Overview":
     # SINGLE REVIEW CARD
     with col1:
 
-        st.markdown("""
+        render_html("""
         <div class="panel workspace-card">
-            <div style="font-size:1.6rem; margin-bottom:.35rem;">
-                📝
-            </div>
-
+            <div style="font-size:1.6rem; margin-bottom:.35rem;">📝</div>
             <h3 style="color:#172642; margin:.35rem 0;">
                 Single review analysis
             </h3>
-
             <p style="color:#718096; font-size:.9rem; line-height:1.6;">
                 Predict Positive, Neutral or Negative sentiment and view
                 the calibrated probability distribution.
             </p>
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
         if st.button(
             "Analyse a review →",
             key="go_single",
             use_container_width=True
         ):
-
             st.session_state["page_choice"] = "Single Review"
             st.rerun()
 
     # BULK REVIEW CARD
     with col2:
 
-        st.markdown("""
+        render_html("""
         <div class="panel workspace-card">
-            <div style="font-size:1.6rem; margin-bottom:.35rem;">
-                📁
-            </div>
-
+            <div style="font-size:1.6rem; margin-bottom:.35rem;">📁</div>
             <h3 style="color:#172642; margin:.35rem 0;">
                 Bulk review analysis
             </h3>
-
             <p style="color:#718096; font-size:.9rem; line-height:1.6;">
                 Upload CSV or Excel reviews, explore sentiment trends
                 and download the prediction report.
             </p>
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
         if st.button(
             "Analyse a dataset →",
             key="go_bulk",
             use_container_width=True
         ):
-
             st.session_state["page_choice"] = "Bulk Analysis"
             st.rerun()
 
     # HOW REVIEWIQ WORKS
     st.write("")
 
-    st.markdown(
-        '<div class="section-title">How ReviewIQ works</div>',
-        unsafe_allow_html=True
-    )
+    render_html("""
+    <div class="section-title">How ReviewIQ works</div>
+    """)
 
     c1, c2, c3 = st.columns(3)
 
@@ -569,40 +554,31 @@ if page == "Overview":
 
         with col:
 
-            st.markdown(
-                f"""
-                <div class="panel">
-                    <div style="color:#2563EB;font-weight:800;font-size:1.1rem">
-                        {number}
-                    </div>
-
-                    <h4 style="color:#172642;margin:.35rem 0">
-                        {heading}
-                    </h4>
-
-                    <p style="color:#718096;font-size:.86rem">
-                        {description}
-                    </p>
+            render_html(f"""
+            <div class="panel">
+                <div style="color:#2563EB;font-weight:800;font-size:1.1rem">
+                    {number}
                 </div>
-                """,
-                unsafe_allow_html=True
-            )
+                <h4 style="color:#172642;margin:.35rem 0">
+                    {heading}
+                </h4>
+                <p style="color:#718096;font-size:.86rem">
+                    {description}
+                </p>
+            </div>
+            """)
 
 
 # ---------------------- SINGLE REVIEW ---------------------
 
 elif page == "Single Review":
 
-    st.markdown(
-        '<div class="section-title">📝 Analyse a customer review</div>',
-        unsafe_allow_html=True
-    )
-
-    st.markdown(
-        '<div class="subtle">Enter an English-language customer review '
-        'to estimate its sentiment.</div>',
-        unsafe_allow_html=True
-    )
+    render_html("""
+    <div class="section-title">📝 Analyse a customer review</div>
+    <div class="subtle">
+        Enter an English-language customer review to estimate its sentiment.
+    </div>
+    """)
 
     review = st.text_area(
         "Customer review",
@@ -651,31 +627,29 @@ elif page == "Single Review":
 
         st.write("")
 
-        st.markdown(
-            '<div class="section-title">Prediction result</div>',
-            unsafe_allow_html=True
-        )
+        render_html("""
+        <div class="section-title">Prediction result</div>
+        """)
 
-        st.markdown(
-            f'<div class="result-card {css_class}">'
-            f'<div class="result-label">PREDICTED SENTIMENT</div>'
-            f'<div class="result-sentiment">'
-            f'{sentiment_emoji(sentiment)} {sentiment}'
-            f'</div>'
-            f'<div class="subtle">'
-            f'Highest estimated class probability: {percent:.2f}%'
-            f'</div>'
-            f'</div>',
-            unsafe_allow_html=True
-        )
+        render_html(f"""
+        <div class="result-card {css_class}">
+            <div class="result-label">PREDICTED SENTIMENT</div>
+            <div class="result-sentiment">
+                {sentiment_emoji(sentiment)} {sentiment}
+            </div>
+            <div class="subtle">
+                Highest estimated class probability: {percent:.2f}%
+            </div>
+        </div>
+        """)
 
         st.write("")
 
-        st.markdown(
-            '<div class="section-title">'
-            'Sentiment probability distribution</div>',
-            unsafe_allow_html=True
-        )
+        render_html("""
+        <div class="section-title">
+            Sentiment probability distribution
+        </div>
+        """)
 
         p1, p2, p3 = st.columns(3)
 
@@ -714,16 +688,12 @@ elif page == "Single Review":
 
 elif page == "Bulk Analysis":
 
-    st.markdown(
-        '<div class="section-title">📁 Bulk review analysis</div>',
-        unsafe_allow_html=True
-    )
-
-    st.markdown(
-        '<div class="subtle">Upload a CSV or Excel file containing '
-        'customer reviews.</div>',
-        unsafe_allow_html=True
-    )
+    render_html("""
+    <div class="section-title">📁 Bulk review analysis</div>
+    <div class="subtle">
+        Upload a CSV or Excel file containing customer reviews.
+    </div>
+    """)
 
     uploaded_file = st.file_uploader(
         "Upload review dataset",
@@ -736,22 +706,17 @@ elif page == "Bulk Analysis":
         try:
 
             if uploaded_file.name.lower().endswith(".csv"):
-
                 uploaded_data = pd.read_csv(uploaded_file)
-
             else:
-
                 uploaded_data = pd.read_excel(uploaded_file)
 
             if uploaded_data.empty or len(uploaded_data.columns) == 0:
-
                 st.warning("The uploaded file is empty.")
                 st.stop()
 
-            st.markdown(
-                '<div class="section-title">Dataset preview</div>',
-                unsafe_allow_html=True
-            )
+            render_html("""
+            <div class="section-title">Dataset preview</div>
+            """)
 
             st.dataframe(
                 uploaded_data.head(8),
@@ -759,7 +724,6 @@ elif page == "Bulk Analysis":
                 hide_index=True
             )
 
-            # Automatically select a likely review-text column.
             column_names = list(uploaded_data.columns)
 
             review_candidates = [
@@ -784,7 +748,6 @@ elif page == "Bulk Analysis":
             for candidate in review_candidates:
 
                 if candidate in normalized_columns:
-
                     detected_column = normalized_columns[candidate]
                     break
 
@@ -798,7 +761,7 @@ elif page == "Bulk Analysis":
                 "Select the customer review column",
                 options=column_names,
                 index=default_text_index,
-                help="Choose the column containing the actual written customer reviews."
+                help="Choose the column containing the written customer reviews."
             )
 
             if st.button(
@@ -892,11 +855,11 @@ elif page == "Bulk Analysis":
 
         st.write("")
 
-        st.markdown(
-            '<div class="section-title">'
-            '📊 Sentiment intelligence dashboard</div>',
-            unsafe_allow_html=True
-        )
+        render_html("""
+        <div class="section-title">
+            📊 Sentiment intelligence dashboard
+        </div>
+        """)
 
         m1, m2, m3, m4 = st.columns(4)
 
@@ -926,12 +889,11 @@ elif page == "Bulk Analysis":
 
         with left:
 
-            st.markdown(
-                '<div class="panel">'
-                '<h4 style="color:#172642">Sentiment distribution</h4>'
-                '</div>',
-                unsafe_allow_html=True
-            )
+            render_html("""
+            <div class="panel">
+                <h4 style="color:#172642">Sentiment distribution</h4>
+            </div>
+            """)
 
             distribution = pd.DataFrame({
                 "Reviews": counts
@@ -945,12 +907,11 @@ elif page == "Bulk Analysis":
 
         with right:
 
-            st.markdown(
-                '<div class="panel">'
-                '<h4 style="color:#172642">Sentiment share (%)</h4>'
-                '</div>',
-                unsafe_allow_html=True
-            )
+            render_html("""
+            <div class="panel">
+                <h4 style="color:#172642">Sentiment share (%)</h4>
+            </div>
+            """)
 
             share = pd.DataFrame(
                 {
@@ -973,11 +934,11 @@ elif page == "Bulk Analysis":
 
         st.write("")
 
-        st.markdown(
-            '<div class="section-title">'
-            'Prediction results explorer</div>',
-            unsafe_allow_html=True
-        )
+        render_html("""
+        <div class="section-title">
+            Prediction results explorer
+        </div>
+        """)
 
         filter_choice = st.selectbox(
             "Filter by predicted sentiment",
@@ -1027,12 +988,11 @@ elif page == "Bulk Analysis":
 
 st.markdown("---")
 
-st.markdown(
-    '<div class="footer">'
-    'ReviewIQ · P728 NLP Sentiment Analysis · '
-    'TF-IDF + Calibrated Linear SVM<br>'
-    'Probability values are model estimates and do not guarantee '
-    'prediction correctness.'
-    '</div>',
-    unsafe_allow_html=True
-)
+render_html("""
+<div class="footer">
+    ReviewIQ · P728 NLP Sentiment Analysis ·
+    TF-IDF + Calibrated Linear SVM<br>
+    Probability values are model estimates and do not guarantee
+    prediction correctness.
+</div>
+""")
