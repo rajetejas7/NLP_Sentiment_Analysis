@@ -14,10 +14,9 @@ from nltk.corpus import stopwords
 
 # =========================================================
 # REVIEWIQ | P728 CUSTOMER REVIEW SENTIMENT ANALYSIS
-# Existing calibrated Linear SVM + fitted TF-IDF
-# No model training or retraining is performed.
+# Calibrated Linear SVM + fitted TF-IDF
+# No model training or retraining.
 # =========================================================
-
 
 st.set_page_config(
     page_title="ReviewIQ | Customer Sentiment Intelligence",
@@ -120,33 +119,11 @@ st.markdown("""
         box-shadow: 0 4px 16px rgba(23,38,66,.035);
     }
 
-    /* Equal-height Overview cards */
     .workspace-card {
         height: 196px;
         min-height: 196px;
         box-sizing: border-box;
         overflow: hidden;
-    }
-
-    .metric-label {
-        color: #718096;
-        font-size: .82rem;
-        font-weight: 600;
-        margin-bottom: .35rem;
-    }
-
-    .metric-value {
-        color: #172642;
-        font-family: 'Manrope', sans-serif;
-        font-size: 1.8rem;
-        font-weight: 800;
-        line-height: 1.15;
-    }
-
-    .metric-note {
-        color: #8793A5;
-        font-size: .76rem;
-        margin-top: .3rem;
     }
 
     .result-card {
@@ -239,18 +216,15 @@ MODEL_FILE = "calibrated_linear_svm_sentiment_model.pkl"
 @st.cache_resource
 def load_model():
     artifacts = joblib.load(MODEL_FILE)
-    model = artifacts["model"]
-    tfidf = artifacts["tfidf"]
-    return model, tfidf
+    return artifacts["model"], artifacts["tfidf"]
 
 
 try:
     model, tfidf = load_model()
-
 except Exception as e:
     st.error(
-        f"Could not load `{MODEL_FILE}`. Confirm that the calibrated "
-        f"model file is in the same GitHub folder as app.py. Details: {e}"
+        f"Could not load {MODEL_FILE}. Check that the model file "
+        f"is present in your GitHub repository. Details: {e}"
     )
     st.stop()
 
@@ -314,17 +288,7 @@ def preprocess_text(text):
 
 # ---------------------- PREDICTION ------------------------
 
-SENTIMENT_ORDER = [
-    "Negative",
-    "Neutral",
-    "Positive"
-]
-
-SENTIMENT_COLORS = {
-    "Negative": "#E05252",
-    "Neutral": "#E0A12B",
-    "Positive": "#16A36A"
-}
+SENTIMENT_ORDER = ["Negative", "Neutral", "Positive"]
 
 
 def predict_one(text):
@@ -409,7 +373,13 @@ def probability_frame(probability_map):
     })
 
 
-# ------------------------- SIDEBAR ------------------------
+# ---------------------- NAVIGATION -------------------------
+
+def navigate_to(page_name):
+    st.session_state["main_navigation"] = page_name
+
+
+# ------------------------- SIDEBAR -------------------------
 
 with st.sidebar:
 
@@ -423,20 +393,15 @@ with st.sidebar:
         "Bulk Analysis"
     ]
 
-    if st.session_state.get("page_choice") not in page_options:
-        st.session_state["page_choice"] = "Overview"
+    if "main_navigation" not in st.session_state:
+        st.session_state["main_navigation"] = "Overview"
 
     page = st.radio(
         "NAVIGATION",
         page_options,
-        index=page_options.index(
-            st.session_state["page_choice"]
-        ),
         key="main_navigation",
         label_visibility="visible"
     )
-
-    st.session_state["page_choice"] = page
 
     st.markdown("---")
     st.markdown("**MODEL INFORMATION**")
@@ -474,7 +439,6 @@ if page == "Overview":
 
     col1, col2 = st.columns(2, gap="medium")
 
-    # SINGLE REVIEW CARD
     with col1:
 
         render_html("""
@@ -490,15 +454,14 @@ if page == "Overview":
         </div>
         """)
 
-        if st.button(
+        st.button(
             "Analyse a review →",
             key="go_single",
-            use_container_width=True
-        ):
-            st.session_state["page_choice"] = "Single Review"
-            st.rerun()
+            use_container_width=True,
+            on_click=navigate_to,
+            args=("Single Review",)
+        )
 
-    # BULK REVIEW CARD
     with col2:
 
         render_html("""
@@ -514,15 +477,14 @@ if page == "Overview":
         </div>
         """)
 
-        if st.button(
+        st.button(
             "Analyse a dataset →",
             key="go_bulk",
-            use_container_width=True
-        ):
-            st.session_state["page_choice"] = "Bulk Analysis"
-            st.rerun()
+            use_container_width=True,
+            on_click=navigate_to,
+            args=("Bulk Analysis",)
+        )
 
-    # HOW REVIEWIQ WORKS
     st.write("")
 
     render_html("""
@@ -533,21 +495,15 @@ if page == "Overview":
 
     for col, number, heading, description in [
         (
-            c1,
-            "01",
-            "Input reviews",
+            c1, "01", "Input reviews",
             "Enter a review or upload a CSV / Excel file."
         ),
         (
-            c2,
-            "02",
-            "AI prediction",
+            c2, "02", "AI prediction",
             "Existing calibrated Linear SVM analyses the review."
         ),
         (
-            c3,
-            "03",
-            "Explore insights",
+            c3, "03", "Explore insights",
             "Review sentiment probabilities, patterns and reports."
         )
     ]:
@@ -590,13 +546,9 @@ elif page == "Single Review":
         label_visibility="collapsed"
     )
 
-    if st.button(
-        "✨ Analyse sentiment",
-        key="single_prediction"
-    ):
+    if st.button("✨ Analyse sentiment", key="single_prediction"):
 
         if not review.strip():
-
             st.warning("Please enter a customer review.")
 
         else:
@@ -604,7 +556,6 @@ elif page == "Single Review":
             sentiment, probabilities = predict_one(review)
 
             if sentiment is None:
-
                 st.warning("Please enter a valid review.")
 
             else:
@@ -698,7 +649,7 @@ elif page == "Bulk Analysis":
     uploaded_file = st.file_uploader(
         "Upload review dataset",
         type=["csv", "xlsx"],
-        help="Your file should contain one column with customer review text."
+        help="Your file should contain a column with customer review text."
     )
 
     if uploaded_file is not None:
@@ -714,18 +665,42 @@ elif page == "Bulk Analysis":
                 st.warning("The uploaded file is empty.")
                 st.stop()
 
+            # Exclude actual-label and target columns from the app.
+            excluded_columns = {
+                "expected_sentiment",
+                "expected sentiment",
+                "sentiment",
+                "label",
+                "target",
+                "actual_sentiment",
+                "actual sentiment"
+            }
+
+            visible_columns = [
+                col for col in uploaded_data.columns
+                if str(col).strip().lower() not in excluded_columns
+            ]
+
+            if not visible_columns:
+                st.error(
+                    "No customer review input columns were found."
+                )
+                st.stop()
+
+            # Preview excludes expected sentiment and target columns.
+            preview_data = uploaded_data[visible_columns]
+
             render_html("""
             <div class="section-title">Dataset preview</div>
             """)
 
             st.dataframe(
-                uploaded_data.head(8),
+                preview_data.head(8),
                 use_container_width=True,
                 hide_index=True
             )
 
-            column_names = list(uploaded_data.columns)
-
+            # Identify likely review column.
             review_candidates = [
                 "review",
                 "reviews",
@@ -740,7 +715,7 @@ elif page == "Bulk Analysis":
 
             normalized_columns = {
                 str(col).strip().lower(): col
-                for col in column_names
+                for col in visible_columns
             }
 
             detected_column = None
@@ -752,16 +727,16 @@ elif page == "Bulk Analysis":
                     break
 
             default_text_index = (
-                column_names.index(detected_column)
+                visible_columns.index(detected_column)
                 if detected_column is not None
                 else 0
             )
 
             text_column = st.selectbox(
                 "Select the customer review column",
-                options=column_names,
+                options=visible_columns,
                 index=default_text_index,
-                help="Choose the column containing the written customer reviews."
+                key="review_text_column"
             )
 
             if st.button(
@@ -771,7 +746,8 @@ elif page == "Bulk Analysis":
 
                 with st.spinner("Analysing customer reviews..."):
 
-                    results = uploaded_data.copy()
+                    # Only non-target input columns are retained.
+                    results = uploaded_data[visible_columns].copy()
 
                     review_texts = (
                         results[text_column]
@@ -814,7 +790,6 @@ elif page == "Bulk Analysis":
                     ]
 
                     st.session_state["bulk_results"] = results
-                    st.session_state["bulk_source_name"] = uploaded_file.name
 
         except Exception as e:
 
@@ -930,8 +905,6 @@ elif page == "Bulk Analysis":
                 height=270
             )
 
-        # ---------------- RESULTS EXPLORER ----------------
-
         st.write("")
 
         render_html("""
@@ -951,11 +924,8 @@ elif page == "Bulk Analysis":
         )
 
         if filter_choice == "All":
-
             filtered_results = results
-
         else:
-
             filtered_results = results[
                 results["Predicted Sentiment"] == filter_choice
             ]
@@ -969,8 +939,6 @@ elif page == "Bulk Analysis":
             use_container_width=True,
             hide_index=True
         )
-
-        # ---------------- DOWNLOAD REPORT ----------------
 
         csv_data = results.to_csv(
             index=False
